@@ -1,0 +1,70 @@
+from pyspark.sql import functions as F
+from pyspark.sql.types import *
+import random
+
+# PARAMETERS
+NUM_RECORDS = 50_000_000
+
+# Base DataFrame
+df = spark.range(0, NUM_RECORDS)
+
+# -----------------------------
+# 1. CUSTOMER ID (Uniform)
+# -----------------------------
+df = df.withColumn(
+    "customer_id",
+    (F.rand(seed=42) * 2_000_000).cast("int") + 1
+)
+
+# -----------------------------
+# 2. TRANSACTION DATE (2019–2023)
+# -----------------------------
+start_date = "2019-01-01"
+end_date = "2023-12-31"
+
+df = df.withColumn(
+    "txn_date",
+    F.expr(f"date_add('{start_date}', cast(rand()*1825 as int))")
+)
+
+# -----------------------------
+# 3. REGION (Skewed Distribution)
+# -----------------------------
+df = df.withColumn(
+    "region",
+    F.when(F.rand() < 0.45, "EU")
+     .when(F.rand() < 0.80, "US")
+     .when(F.rand() < 0.93, "APAC")
+     .otherwise("LATAM")
+)
+
+# -----------------------------
+# 4. AMOUNT (Right-Skewed)
+# -----------------------------
+df = df.withColumn(
+    "amount",
+    (F.exp(F.rand() * 5) * 10).cast("double")
+)
+
+# -----------------------------
+# 5. PRODUCT CATEGORY (12 types)
+# -----------------------------
+categories = [
+    "Electronics", "Clothing", "Home", "Sports",
+    "Automotive", "Books", "Toys", "Health",
+    "Beauty", "Grocery", "Jewelry", "Industrial"
+]
+
+mapping_expr = F.create_map(
+    *[F.lit(i) for i in sum([[i, cat] for i, cat in enumerate(categories)], [])]
+)
+
+df = df.withColumn(
+    "product_cat",
+    mapping_expr[(F.rand()*12).cast("int")]
+)
+
+# -----------------------------
+# SAVE DATASET
+# -----------------------------
+df.write.format("delta").mode("overwrite").saveAsTable("source_data")

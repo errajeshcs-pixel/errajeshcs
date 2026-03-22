@@ -1,0 +1,20 @@
+import pandas as pd
+import numpy as np
+
+chunk_size = 5_000_000
+total = 50_000_000
+
+for i in range(0, total, chunk_size):
+    df = pd.DataFrame({
+        "customer_id": np.random.randint(1, 2_000_001, chunk_size),
+        "txn_date": pd.to_datetime("2019-01-01") + pd.to_timedelta(np.random.randint(0, 1825, chunk_size), unit='D'),
+        "region": np.random.choice(["EU","US","APAC","LATAM"], chunk_size, p=[0.45,0.35,0.13,0.07]),
+        "amount": np.exp(np.random.rand(chunk_size) * 5) * 10,
+        "product_cat": np.random.choice([
+            "Electronics","Clothing","Home","Sports",
+            "Automotive","Books","Toys","Health",
+            "Beauty","Grocery","Jewelry","Industrial"
+        ], chunk_size)
+    })
+    
+    df.to_csv("retail_50M.csv", mode='a', header=(i==0), index=False)
